@@ -62,6 +62,17 @@ def validate_cdc_envelope(
     if source_ms is None:
         source_ms = int(time.time() * 1000)
 
+    # Invalid timestamps belong in quarantine, not an exception that aborts
+    # the whole Bronze batch. Match the non-negative Arrow int64 range.
+    if isinstance(source_ms, bool) or not isinstance(source_ms, (int, str)):
+        return ("invalid", "Invalid source timestamp: expected integer milliseconds")
+    try:
+        source_ms = int(source_ms)
+    except ValueError:
+        return ("invalid", "Invalid source timestamp: expected integer milliseconds")
+    if not 0 <= source_ms < 2**63:
+        return ("invalid", "Invalid source timestamp: outside non-negative int64 range")
+
     after_json = json.dumps(after, ensure_ascii=False) if isinstance(after, dict) else None
     return (
         "valid",
@@ -69,6 +80,6 @@ def validate_cdc_envelope(
             "key_id": key_id,
             "op": op,
             "after_json": after_json,
-            "source_ms": int(source_ms),
+            "source_ms": source_ms,
         },
     )

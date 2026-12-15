@@ -79,9 +79,21 @@ def create_mcp_app(server_name: str, tools: list[ToolDef]) -> FastAPI:
                 },
             )
 
+        def protocol_error(code: int, message: str, req_id: Any = None) -> JSONResponse:
+            return JSONResponse(status_code=400, content={
+                "jsonrpc": "2.0", "id": req_id,
+                "error": {"code": code, "message": message},
+            })
+
+        if (not isinstance(body, dict) or body.get("jsonrpc") != "2.0"
+                or not isinstance(body.get("method"), str) or not body["method"]):
+            return protocol_error(-32600, "Invalid JSON-RPC request")
+
         req_id = body.get("id")
-        method = body.get("method", "")
-        params = body.get("params") or {}
+        method = body["method"]
+        params = body.get("params", {})
+        if not isinstance(params, dict):
+            return protocol_error(-32602, "params must be a JSON object", req_id)
 
         if method == "initialize":
             return JSONResponse(
@@ -115,8 +127,12 @@ def create_mcp_app(server_name: str, tools: list[ToolDef]) -> FastAPI:
             )
 
         if method == "tools/call":
-            tool_name = str(params.get("name", ""))
-            args = params.get("arguments") or {}
+            tool_name = params.get("name")
+            args = params.get("arguments", {})
+            if not isinstance(tool_name, str) or not tool_name or not isinstance(args, dict):
+                return protocol_error(
+                    -32602, "Tool name must be a non-empty string and arguments a JSON object", req_id,
+                )
             tool = tool_map.get(tool_name)
             if tool is None:
                 MCP_CALLS_TOTAL.labels(server=server_name, tool=tool_name or "unknown", outcome="not_found").inc()

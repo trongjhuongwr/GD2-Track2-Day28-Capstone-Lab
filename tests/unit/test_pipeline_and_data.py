@@ -127,6 +127,30 @@ class TestInitEnv(unittest.TestCase):
 
 
 class TestCdcEnvelopeAndContracts(unittest.TestCase):
+    def test_invalid_timestamps_are_quarantined_without_raising(self) -> None:
+        for timestamp in ("invalid", {}, [], True, 1.5, float("inf"), -1, 2**63):
+            for field in ("source", "envelope"):
+                with self.subTest(timestamp=timestamp, field=field):
+                    event = {"op": "c", "after": {"id": "C-1001"}}
+                    if field == "source":
+                        event["source"] = {"ts_ms": timestamp}
+                    else:
+                        event["ts_ms"] = timestamp
+                    status, reason = validate_cdc_envelope("vin.crm.accounts", {"id": "C-1001"}, event)
+                    self.assertEqual(status, "invalid")
+                    self.assertIn("timestamp", reason)
+
+    def test_missing_and_numeric_string_timestamps_remain_supported(self) -> None:
+        for source in ({}, {"ts_ms": "1700000000000"}, {"ts_ms": 0}):
+            with self.subTest(source=source):
+                status, row = validate_cdc_envelope("vin.crm.accounts", {"id": "C-1001"}, {
+                    "op": "c", "after": {"id": "C-1001"}, "source": source,
+                })
+                self.assertEqual(status, "valid")
+                self.assertIsInstance(row["source_ms"], int)
+                if source:
+                    self.assertEqual(row["source_ms"], int(source["ts_ms"]))
+
     def test_validate_cdc_envelope(self) -> None:
         status, payload = validate_cdc_envelope("vin.crm.accounts", {"id": "C-1001"}, None)
         self.assertEqual(status, "tombstone")
