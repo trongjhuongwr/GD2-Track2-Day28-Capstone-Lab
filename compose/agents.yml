@@ -1,0 +1,274 @@
+services:
+  vllm-embedding:
+    image: vllm/vllm-openai-cpu:v0.35.0
+    profiles: ["agents"]
+    restart: unless-stopped
+    mem_limit: 5g
+    command:
+      - --model
+      - /models/paraphrase-multilingual-MiniLM-L12-v2
+      - --runner
+      - pooling
+      - --served-model-name
+      - embed
+      - --max-model-len
+      - "512"
+      - --port
+      - "8000"
+    volumes:
+      - ../models:/models:ro
+    networks:
+      - models
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.111.0
+    profiles: ["agents"]
+    restart: unless-stopped
+    mem_limit: 2g
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command:
+      - --config
+      - /app/config.yaml
+      - --port
+      - "4000"
+      - --host
+      - "0.0.0.0"
+    environment:
+      DATABASE_URL: postgresql://litellm:${LITELLM_DB_PASSWORD}@postgres:5432/litellm
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      LLM_MODEL: ${LLM_MODEL:-openrouter/openai/gpt-4o-mini}
+      LLM_API_KEY: ${LLM_API_KEY:-${OPENROUTER_API_KEY:-}}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-${LLM_API_KEY:-}}
+      LANGFUSE_OTEL_HOST: http://langfuse-web:3000
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_INIT_PROJECT_PUBLIC_KEY}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_INIT_PROJECT_SECRET_KEY}
+      STORE_MODEL_IN_DB: "False"
+    volumes:
+      - ../services/litellm/config.yaml:/app/config.yaml:ro
+    ports:
+      - "127.0.0.1:28108:4000"
+    networks:
+      - core-net
+      - agents-net
+      - obs-net
+      - models
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 25s
+
+  mcp-data:
+    build:
+      context: ../services
+      dockerfile: mcp-data/Dockerfile
+    profiles: ["agents"]
+    restart: unless-stopped
+    mem_limit: 384m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      PG_HOST: postgres
+      PG_PORT: "5432"
+      PG_DB: capstone
+      PG_APP_USER: agent_app
+      PG_APP_PASSWORD: ${APP_DB_PASSWORD}
+      PIPELINE_URL: http://pipeline:8000
+      PIPELINE_TOKEN: ${PIPELINE_TOKEN}
+    ports:
+      - "127.0.0.1:28112:8000"
+    networks:
+      - core-net
+      - agents-net
+      - obs-net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+
+  mcp-knowledge:
+    build:
+      context: ../services
+      dockerfile: mcp-knowledge/Dockerfile
+    profiles: ["agents"]
+    restart: unless-stopped
+    mem_limit: 384m
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY}
+      EMBED_API_BASE: http://litellm:4000
+      EMBED_API_KEY: ${LITELLM_AGENT_KEY:-${LITELLM_MASTER_KEY}}
+    ports:
+      - "127.0.0.1:28113:8000"
+    networks:
+      - core-net
+      - agents-net
+      - obs-net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+
+  mcp-actions:
+    build:
+      context: ../services
+      dockerfile: mcp-actions/Dockerfile
+    profiles: ["agents"]
+    restart: unless-stopped
+    mem_limit: 384m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      PG_HOST: postgres
+      PG_PORT: "5432"
+      PG_DB: capstone
+      PG_APP_USER: agent_app
+      PG_APP_PASSWORD: ${APP_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:28114:8000"
+    networks:
+      - core-net
+      - agents-net
+      - obs-net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+
+  research-agent:
+    build:
+      context: ../services
+      dockerfile: research-agent/Dockerfile
+    profiles: ["agents"]
+    restart: unless-stopped
+    mem_limit: 384m
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      A2A_TOKEN: ${A2A_TOKEN}
+      MCP_KNOWLEDGE_URL: http://mcp-knowledge:8000/mcp
+      LITELLM_URL: http://litellm:4000
+      LITELLM_RESEARCH_KEY: ${LITELLM_RESEARCH_KEY:-${LITELLM_MASTER_KEY}}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+    ports:
+      - "127.0.0.1:28111:8000"
+    networks:
+      - agents-net
+      - obs-net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+
+  sandbox-runner:
+    build:
+      context: ../services/sandbox-runner
+      dockerfile: Dockerfile
+    profiles: ["agents"]
+    restart: unless-stopped
+    mem_limit: 384m
+    environment:
+      SANDBOX_TOKEN: ${SANDBOX_TOKEN}
+      SANDBOX_IMAGE: python:3.12-slim
+      SANDBOX_TIMEOUT_S: "10"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - agents-net
+      - sandbox-net
+      - obs-net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+
+  agent-api:
+    build:
+      context: ../services
+      dockerfile: agent-api/Dockerfile
+    profiles: ["agents"]
+    restart: unless-stopped
+    mem_limit: 512m
+    depends_on:
+      postgres:
+        condition: service_healthy
+      litellm:
+        condition: service_healthy
+      sandbox-runner:
+        condition: service_healthy
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      ANALYST_PASSWORD: ${ANALYST_PASSWORD}
+      VIEWER_PASSWORD: ${VIEWER_PASSWORD}
+      PG_HOST: postgres
+      PG_PORT: "5432"
+      PG_AGENT_DB: agent
+      PG_AGENT_USER: agent_state
+      AGENT_DB_PASSWORD: ${AGENT_DB_PASSWORD}
+      LITELLM_URL: http://litellm:4000
+      LITELLM_AGENT_KEY: ${LITELLM_AGENT_KEY:-${LITELLM_MASTER_KEY}}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      MCP_DATA_URL: http://mcp-data:8000/mcp
+      MCP_KNOWLEDGE_URL: http://mcp-knowledge:8000/mcp
+      MCP_ACTIONS_URL: http://mcp-actions:8000/mcp
+      SANDBOX_URL: http://sandbox-runner:8000
+      SANDBOX_TOKEN: ${SANDBOX_TOKEN}
+      RESEARCH_AGENT_URL: http://research-agent:8000
+      A2A_TOKEN: ${A2A_TOKEN}
+      LANGFUSE_HOST: http://langfuse-web:3000
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_INIT_PROJECT_PUBLIC_KEY}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_INIT_PROJECT_SECRET_KEY}
+    ports:
+      - "127.0.0.1:28101:8000"
+    networks:
+      - core-net
+      - agents-net
+      - obs-net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
+networks:
+  core-net:
+    name: vin-day28_core-net
+    driver: bridge
+  agents-net:
+    name: vin-day28_agents-net
+    driver: bridge
+  obs-net:
+    name: vin-day28_obs-net
+    driver: bridge
+  sandbox-net:
+    name: vin-day28_sandbox-net
+    driver: bridge
+    internal: true
+  models:
+    name: vin-day28_models
+    driver: bridge
+    internal: true

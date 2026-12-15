@@ -1,0 +1,46 @@
+name: vin-day28
+
+include:
+  - compose/core.yml
+  - compose/data.yml
+  - compose/agents.yml
+  - compose/observability.yml
+
+networks:
+  core-net:
+    name: vin-day28_core-net
+    driver: bridge
+  agents-net:
+    name: vin-day28_agents-net
+    driver: bridge
+  obs-net:
+    name: vin-day28_obs-net
+    driver: bridge
+  sandbox-net:
+    name: vin-day28_sandbox-net
+    driver: bridge
+    internal: true
+  models:
+    name: vin-day28_models
+    driver: bridge
+    internal: true
+
+volumes:
+  pg_data:
+    name: vin-day28_pg_data
+  kafka_data:
+    name: vin-day28_kafka_data
+  minio_data:
+    name: vin-day28_minio_data
+  qdrant_data:
+    name: vin-day28_qdrant_data
+  airflow_logs:
+    name: vin-day28_airflow_logs
+  clickhouse_data:
+    name: vin-day28_clickhouse_data
+  redis_data:
+    name: vin-day28_redis_data
+  prometheus_data:
+    name: vin-day28_prometheus_data
+  grafana_data:
+    name: vin-day28_grafana_data
