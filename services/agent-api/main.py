@@ -381,6 +381,12 @@ async def direct_tool_call(
             detail=f"Role '{user.role}' is not allowed to call '{tool_name}'",
         )
 
+    if tool_name == "create_credit_request":
+        raise HTTPException(
+            status_code=403,
+            detail="Credit requests require approval via /chat and /chat/resume",
+        )
+
     _, traceparent = new_traceparent()
     if tool_name == "run_python":
         code = str(req.args.get("code", ""))
