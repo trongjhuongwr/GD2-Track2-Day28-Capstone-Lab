@@ -1,0 +1,4 @@
+=== CP2 CDC & Determinism Verification (2026-12-15T10:40:00.454484+00:00) ===
+determinism_combined_sha256: 83efc42d947133e8f72f5d8b0279a85be19a785ea3186e6ba830248162aaac1f
+debezium_status: RUNNING tasks=['RUNNING']
+kafka_vin_topics: ['vin.crm.accounts', 'vin.erp.credit_requests', 'vin.erp.orders']

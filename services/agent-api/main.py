@@ -387,7 +387,7 @@ async def direct_tool_call(
         result = await call_sandbox_run(code)
     elif tool_name == "ask_research_agent":
         question = str(req.args.get("question", ""))
-        result = await call_research_agent(question)
+        result = await call_research_agent(question, traceparent=traceparent)
     else:
         result = await call_mcp_tool(tool_name, req.args, user.token, traceparent)
 

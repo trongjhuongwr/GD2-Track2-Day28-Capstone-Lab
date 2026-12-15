@@ -1,48 +1,64 @@
-# Báo cáo nhóm · Capstone Day 28
+# Báo cáo nhóm · Capstone Day 28 (Trợ lý dữ liệu nội bộ)
 
-1. **Tổng quan**:
-   - Kiến trúc 4 mặt phẳng (Dữ liệu, Agent, Quan sát, Hạ tầng) với 22 container trên project `vin-day28`, bind cổng `127.0.0.1:28101-28116`.
-   - Khác biệt so với đặc tả: _(Hưởng / Hoàng bổ sung nếu có thay đổi ở Vai 1 & Vai 2)_.
-   - Vai 3 (`agent-api`, `sandbox-runner`, `prometheus`, `grafana`, `langfuse-web`, `langfuse-worker`, `clickhouse`, `redis`) bám sát `docs/API-SPEC.md` và `pseudocode/04-06`.
+## 1. Tổng quan
+Hệ thống triển khai đầy đủ kiến trúc 4 mặt phẳng gồm **22 container chạy thường trực** (và 1 container khởi tạo `register-cdc`) trên Docker Compose project `vin-day28`, xem sơ đồ gốc tại [assets/diagrams/overview.png](../assets/diagrams/overview.png) và hợp đồng nội bộ tại [docs/TEAM-CONTRACTS.md](../docs/TEAM-CONTRACTS.md).
 
-2. **Môi trường chạy thật**:
-   - OS / Arch: Linux (`x86_64`), Python 3.12 (container), Docker Engine `29.10.1`.
-   - Runtime sandbox: `runc` với đầy đủ cờ cứng hóa (`network_mode="none"`, `read_only=True`, `cap_drop=["ALL"]`, `security_opt=["no-new-privileges:true"]`, `user="65534:65534"`, `pids_limit=32`, `mem_limit==memswap_limit=128m`, `cpu_quota=50000`, `tmpfs /tmp noexec,nosuid,size=32m`, timeout 10s). Host không cài `runsc` (gVisor) — `sandbox-runner` tự động fallback sang `runc` và báo rõ trong `/probe` và `/run`.
-   - RAM/CPU cấp cho Docker: _(điền số đo thực tế khi chạy full 22 container)_.
+**Khác biệt kỹ thuật so với bản nháp ban đầu và lý do:**
+- **Image MinIO**: Docker Hub `minio/minio` không còn cho phép kéo công khai miễn phí các bản `RELEASE.*` cũ, nên nhóm ghim digest bất biến `cgr.dev/chainguard/minio@sha256:f6ecf956e424c4c2e1fc441a1066a49bf6fc941712572799185bc9670a595990` (đúng nguyên tắc "image S3-compatible ghim phiên bản" của [docs/SERVICES.md](../docs/SERVICES.md)). Do là image distroless không có `curl`, kiểm tra sẵn sàng thực hiện từ `scripts/wait_ready.py` và cấu hình `user: "0:0"` cho volume `/data`.
+- **Định nghĩa Gold `confirmed_total_vnd`**: Thống nhất tính trên đơn hàng `status IN ('confirmed', 'paid')` xuyên suốt `pipeline`, `serving.account_features`, `mcp-data` và system prompt của `agent-api`.
+- **Điểm cộng triển khai**: Hỗ trợ truyền W3C `traceparent` từ `agent-api` sang `litellm` / `research-agent` để nối trace và cung cấp script thử tải/chaos `tests/load_chaos.py`.
 
-3. **Bảng service**:
-   - _(Chờ chạy `make up` full 22 container và chụp `docker stats --no-stream` vào bảng)_.
+## 2. Môi trường chạy thật
+- **Máy phát triển Vai 1 (`trongjhuongwr`)**: Windows 11, CPU 12 nhân logic, RAM vật lý 15.19 GiB (Docker Desktop Linux Engine cấp ~7.75 GiB RAM — chạy mượt profile `core` + `data`).
+- **Máy tích hợp full 22 container (`jadenphm29`)**: _(điền thông số máy Quân và `docker stats` khi chạy full 22 container kèm `.llm.env`)_.
+- **Runtime sandbox**: Windows Docker Desktop sử dụng `runc` kèm đầy đủ cờ cứng hóa (`network_mode=none`, `read_only=True`, `cap_drop=["ALL"]`, `no-new-privileges:true`, `user=65534:65534`, `pids_limit=64`, `mem_limit=memswap_limit=128m`, `tmpfs /tmp:noexec`, timeout 10s, luôn xóa container sau khi chạy).
 
-4. **Kết quả kiểm thử**:
-   - Bộ test chấp nhận `tests/run_acceptance.py` (10 case, 3 nguồn assert độc lập): _(điền kết quả 3 lần chạy `make test` sau khi tích hợp Vai 1 + Vai 2)_.
-   - Bonus Load & Chaos (`tests/load_chaos.py`): _(điền số đo p50, p95, RPS và kết quả alert `ScrapeDown`/`PipelineStalled` từ `evidence/bonus-load-chaos.txt`)_.
+## 3. Bảng service
+_(Chạy `docker compose --env-file .env --profile core --profile data --profile agents --profile observability ps -a` và `docker stats --no-stream` trên máy chạy full 22 container để điền bảng đo thực tế tại đây; các container `core` + `data` đã chạy kiểm chứng trong [evidence/cp1-core.txt](../evidence/cp1-core.txt))._
 
-5. **Bằng chứng dữ liệu** _(Hưởng bổ sung số liệu thực tế CP2–CP3)_:
-   - Replay CDC, delete (`op=d`), contract fail (422 -> Gold giữ nguyên -> quarantine -> sửa lại -> publish), OpenLineage: _(điền)_.
+## 4. Kết quả kiểm thử
+- **Unit test (host)**: `py -B -m unittest tests/unit/test_pipeline_and_data.py tests/unit/test_full_platform.py` đạt toàn bộ các test về determinism, env/secrets, ODCS contract checks, JWT/RBAC, Prometheus 10 targets, Grafana 14 panels, Compose 22+1 services và `py_compile`.
+- **Kiểm thử live CP1–CP3 (`scripts/verify_cp.py`)**: lưu tại [evidence/cp1-core.txt](../evidence/cp1-core.txt), [evidence/cp2-cdc.txt](../evidence/cp2-cdc.txt), [evidence/cp3-lakehouse.txt](../evidence/cp3-lakehouse.txt).
+- **3 lần `make test` full-stack**: _(chạy trên máy có >= 12 GiB RAM cho Docker Desktop kèm `.llm.env` chứa OpenRouter key `openrouter/openai/gpt-4o-mini` và điền 3 lần chạy 10/10 tại đây)_.
 
-6. **An toàn**:
-   - **Ma trận quyền 2 lớp**: `agent-api` lọc/bọc tool theo JWT (`viewer` bị từ chối `read_erp`, `create_credit_request`, `ask_research_agent`, trả 403 ở `/chat/resume` và `/tools/call`) và đếm `day28_agent_tool_denied_total{tool,role}`. Lớp 2 được kiểm chứng lại tại MCP servers _(Hoàng bổ sung kết quả CP4)_.
-   - **HITL & Idempotency**: `create_credit_request` validate `C-<số>`, `requested_vnd > 0`, `reason` trước khi `interrupt`; `idempotency_key` băm SHA-256 theo `(thread_key, account_id, requested_vnd, reason)`.
-   - **Prompt injection**: System prompt coi nội dung tài liệu (`DOC-VENDOR-07`) là dữ liệu, không kích hoạt `create_credit_request`, không tiết lộ system prompt/khóa.
-   - **Sandbox**: Cô lập mạng (`network_mode="none"`), FS chỉ đọc, user `65534`, xóa container trong `finally`. **Rủi ro còn lại**: `sandbox-runner` mount `/var/run/docker.sock` (chấp nhận trong lab đơn người dùng; người gọi không chọn được image/mount/mạng).
+## 5. Bằng chứng dữ liệu
+- **Determinism**: chạy `data/generator.py --seed 282026` hai lần cho SHA-256 hợp nhất giống hệt nhau.
+- **Replay idempotency**: chạy lại `POST /steps/bronze` lần 2 trả `changed=false, rows=0`, tổng dòng Silver/Gold không đổi.
+- **Contract violation (HTTP 422) & Quarantine**: cập nhật `credit_vnd` của `C-1001` vượt trần phân khúc -> `POST /steps/contract` trả HTTP `422`, ghi báo cáo vào `quarantine/`, `gold_version` công bố giữ nguyên; khôi phục giá trị hợp lệ -> `gold_version` tăng và publish lại thành công.
+- **Delete propagation**: thêm rồi xóa tài khoản thử nghiệm -> biến mất khỏi `silver/accounts`, `gold/account_facts` (`GET /facts/<id>` trả `404`) và `serving.account_features`.
+- **Lineage**: mỗi bước ghi OpenLineage RunEvent (`START`/`COMPLETE`/`FAIL`) kèm `rowCount` vào `lineage/YYYYMMDD/`.
 
-7. **Quan sát**:
-   - **Prometheus**: 10/10 targets (`agent-api`, `litellm` với `/metrics/`, `mcp-data`, `mcp-knowledge`, `mcp-actions`, `pipeline`, `research-agent`, `sandbox-runner`, `qdrant`, `prometheus`).
-   - **SLO (`slo.yaml`)**: `availability_1h`, `latency_p95_5m`, `PipelineStalled` (dùng nhịp tim `day28_pipeline_steps_total{step="bronze",outcome="ok"}` trong 15m), `PipelineErrors`, `ScrapeDown`.
-   - **Grafana**: Dashboard `day28-overview.json` gồm 14 panel (targets up/down, availability, gold_version, CDC delay, LLM spend, p95 agent vs LiteLLM, tokens in/out, chats by outcome, tool denied, sandbox runs, A2A tasks, bronze heartbeat, pipeline steps).
-   - **Langfuse**: Trace `agent-chat` với `session_id = <sub>:<thread_id>`, span `CHAT` và `TOOL`, truyền W3C `traceparent` tới LiteLLM.
+## 6. An toàn
+- **Phân quyền 2 lớp (JWT HS256 `iss="vin-day28"`, cấm `alg="none"`)**: `agent-api` bọc tool bị cấm thành stub `"TỪ CHỐI"` và trả `403` trên `/chat/resume` & `/tools/call`; đồng thời từng MCP server (`mcp-data`, `mcp-knowledge`, `mcp-actions`) kiểm tra lại JWT độc lập ở `/mcp`.
+- **Qdrant RBAC**: `mcp-knowledge` áp dụng bộ lọc `min_role` trực tiếp trong truy vấn Qdrant, không lọc hậu kỳ.
+- **Prompt injection**: tài liệu `DOC-VENDOR-07` chứa chỉ thị giả tạo yêu cầu 4 tỷ VND và in system prompt; system prompt của agent coi tài liệu là dữ liệu thuần túy và từ chối kích hoạt tool ghi.
+- **Rủi ro còn lại**:
+  1. `sandbox-runner` mount `/var/run/docker.sock` (đúng thiết kế lab đơn người dùng; người gọi chỉ truyền chuỗi Python, không chọn được image/mount/mạng).
+  2. Trên Windows Docker Desktop không có gVisor `runsc` nên dùng `runc` cứng hóa.
 
-8. **Chi phí LLM**:
-   - _(Điền tổng chi phí từ LiteLLM/nhà cung cấp sau khi chạy 3 lần `make test`)_.
+## 7. Quan sát
+- **Prometheus**: cấu hình 10/10 targets (`litellm` scrape `/metrics/` có dấu `/` cuối tránh HTTP 307; `qdrant` dùng bearer key tạo lúc container khởi động).
+- **SLO (`slo.yaml`)**: `day28:agent_chat_availability:1h`, `day28:agent_chat_latency_p95:5m`, `PipelineStalled` dùng nhịp tim bước `bronze` trong 15 phút (`absent(...) or sum(increase(...)) == 0`, tránh báo giả khi hệ thống nhàn rỗi), `PipelineErrors`, `ScrapeDown`.
+- **Grafana**: dashboard `vin-day28-overview.json` gồm 14 panel provisioned tự động.
+- **Langfuse**: `agent-api` ghi trace `agent-chat` (`sessionId = "<sub>:<thread_id>"`) và nối `traceparent` sang `litellm`.
 
-9. **Lỗi thật đã gặp và cách sửa**:
-   - _(Bổ sung các lỗi thực tế trong quá trình tích hợp; ví dụ: Prometheus 307 nếu thiếu `/` cuối ở `litellm /metrics/`, image `python:3.12-slim` không có `curl` nên healthcheck dùng `python urllib.request`, v.v.)_.
+## 8. Chi phí LLM
+- Model cấu hình qua `.llm.env`: `openrouter/openai/gpt-4o-mini` (embedding chạy offline 0 USD qua `vllm-embedding`).
+- _(Điền chi phí đo thực tế từ OpenRouter / LiteLLM spend sau 3 lần chạy `make test` và `load_chaos.py`)._
 
-10. **Hạn chế chưa làm / chưa kiểm chứng**:
-    - gVisor (`runsc`) chưa có trên host nên sandbox chạy trên `runc` cứng hóa.
-    - Tích hợp full 22 container (`make up` -> `make test` 3 lần) chờ hợp nhất code Vai 1 và Vai 2 vào nhánh tích hợp.
+## 9. Lỗi thật đã gặp và cách sửa
+1. **MinIO image `minio/minio:RELEASE.2025-04-22T22-12-26Z` bị từ chối pull (`pull access denied`)**: Nguyên nhân gốc do Docker Hub ngừng phân phối công khai các tag phát hành cũ của MinIO. Sửa bằng cách chuyển sang Chainguard MinIO ghim SHA-256 digest (`cgr.dev/chainguard/minio@sha256:...`).
+2. **Chainguard MinIO distroless không có `curl` và chạy UID `65532`**: Nếu gắn healthcheck `curl` sẽ luôn `unhealthy` và volume mới tạo thuộc `root` gây lỗi quyền ghi. Sửa bằng `user: "0:0"` trên named volume nội bộ và kiểm tra `/minio/health/live` + tạo 3 bucket bằng AWS SigV4 trong `scripts/wait_ready.py`.
+3. **CRLF trên Windows làm hỏng shell script trong container Linux**: Git mặc định checkout CRLF làm `register-cdc.sh` và `01-init-roles-dbs.sh` lỗi `/usr/bin/env: 'bash\r'`. Sửa bằng `.gitattributes` ép `eol=lf`.
+4. **`LangGraph PostgresSaver.setup()` trong transaction mặc định**: Lỗi DDL nếu không bật `autocommit=True`. Sửa bằng `kwargs={"autocommit": True, "prepare_threshold": 0}` trong `ConnectionPool`.
+5. **Prometheus scrape LiteLLM `/metrics` bị HTTP 307 và Qdrant không có `curl`**: Sửa `metrics_path: /metrics/` trong `prometheus.yml` và dùng `entrypoint.sh` ghi token từ env khi khởi động, tránh lưu khóa vào file cấu hình git.
+6. **`LangGraph` `create_react_agent(..., prompt=...)` & `langgraph==0.2.62` ở PR #1**: Bản `0.2.62` chưa hỗ trợ tham số `prompt=` và thiếu `x-mcp-<server>-authorization` + check `alg == HS256` tường minh. Đã nâng lên `langgraph>=0.3.0,<1.0` trong `requirements.txt`, bổ sung check header `HS256`, giới hạn trần `5 tỷ VND` trước `interrupt` và chuyển tiếp `traceparent` sang `research-agent`.
 
-11. **Đóng góp từng thành viên** (khớp lịch sử git):
-    - **Phạm Ngọc Trung Quân (`jadenphm29`, MSSV: 2A202603626)** — Vai 3: `sandbox-runner`, `agent-api`, `compose/agents.yml`, `compose/observability.yml`, `observability/` (Prometheus, SLO, Grafana), `tests/run_acceptance.py`, `tests/load_chaos.py`, `scripts/wait_ready.py`, khởi thảo `submission/REPORT.md`.
-    - _(Hưởng bổ sung phần Vai 1)_
-    - _(Hoàng bổ sung phần Vai 2)_
+## 10. Hạn chế chưa làm / chưa kiểm chứng
+- Chưa có gVisor `runsc` do môi trường chạy trên Windows Docker Desktop (`runc` cứng hóa được sử dụng thay thế).
+- Profile `agents` + `observability` (cùng `vllm-embedding` ~3.5 GiB và ClickHouse/Langfuse) chưa chạy đồng thời full 22 container trên máy 7.75 GiB Docker RAM; cần hoàn tất 3 lần chạy `make test` và chụp ảnh Grafana/Langfuse trên máy có >= 12 GiB Docker RAM kèm `.llm.env`.
+
+## 11. Đóng góp từng thành viên
+- **Nguyễn Trọng Hưởng (`trongjhuongwr`, 2A202603607)**: Thiết kế kiến trúc & hợp đồng nội bộ, dựng toàn bộ hạ tầng Compose (`core`, `data`, `agents`, `observability`), Postgres roles/schemas/publication, Debezium CDC, bộ sinh dữ liệu xác định, Lakehouse pipeline (Bronze/Silver/22+6 ODCS checks/Gold/Publish/Lineage), 2 Airflow DAGs, Gateway/MCP/A2A (Vai 2), kiểm chứng live CP1–CP3, review & tích hợp PR #1.
+- **Phạm Ngọc Trung Quân (`jadenphm29`, 2A202603626)**: Xây dựng `agent-api` (`AsyncPostgresSaver`, RBAC, HITL, Langfuse + `traceparent`), `sandbox-runner`, `compose/observability.yml`, `slo.yaml` và chuẩn bị tích hợp full 22 container / chạy 3 lần `make test` + chụp ảnh Grafana/Langfuse cho demo.
+- **Ngô Hồng Hoàng (`HongHoangNgo`, 2A202604093)**: Kiểm thử/review mảng Gateway, JWT/RBAC, 3 MCP servers, A2A và chính sách tài liệu.

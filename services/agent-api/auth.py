@@ -64,12 +64,15 @@ def decode_token(token: str) -> UserClaims:
     if not JWT_SECRET:
         raise HTTPException(status_code=503, detail="JWT secret not configured")
     try:
+        header = jwt.get_unverified_header(token)
+        if header.get("alg") != "HS256":
+            raise HTTPException(status_code=401, detail=f"Disallowed JWT algorithm: {header.get('alg')}")
         payload = jwt.decode(
             token,
             JWT_SECRET,
             algorithms=["HS256"],
             issuer=JWT_ISSUER,
-            options={"require": ["exp", "sub", "role"]},
+            options={"require": ["exp", "sub", "role", "iss", "iat"]},
         )
     except jwt.PyJWTError as exc:
         raise HTTPException(status_code=401, detail=f"Invalid token: {exc}") from exc

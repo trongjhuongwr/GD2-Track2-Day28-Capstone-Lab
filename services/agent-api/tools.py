@@ -37,6 +37,7 @@ from tracing import TraceContext
 logger = logging.getLogger("agent-api.tools")
 
 _ACCOUNT_ID_RE = re.compile(r"^C-\d+$")
+MAX_REQUESTED_VND = 5_000_000_000
 
 # Cache of MCP tool definitions per role: role -> (expires_at, list[dict])
 _MCP_TOOLS_CACHE: dict[str, tuple[float, list[dict[str, Any]]]] = {}
@@ -97,6 +98,9 @@ async def _mcp_jsonrpc(
         "Content-Type": "application/json",
         "Accept": "application/json, text/event-stream",
         "Authorization": f"Bearer {user_jwt}",
+        "x-mcp-mcp-data-authorization": f"Bearer {user_jwt}",
+        "x-mcp-mcp-knowledge-authorization": f"Bearer {user_jwt}",
+        "x-mcp-mcp-actions-authorization": f"Bearer {user_jwt}",
         "traceparent": traceparent,
     }
     if LITELLM_API_KEY and url.startswith(LITELLM_BASE_URL):
@@ -206,12 +210,14 @@ async def call_sandbox_run(code: str) -> dict[str, Any]:
         return resp.json()
 
 
-async def call_research_agent(question: str) -> dict[str, Any]:
+async def call_research_agent(question: str, traceparent: str | None = None) -> dict[str, Any]:
     """Delegate policy research to research-agent over A2A JSON-RPC."""
     headers = {
         "Authorization": f"Bearer {A2A_TOKEN}",
         "Content-Type": "application/json",
     }
+    if traceparent:
+        headers["traceparent"] = traceparent
     body = {
         "jsonrpc": "2.0",
         "id": str(uuid.uuid4()),
@@ -329,8 +335,8 @@ def build_agent_tools(
                 err = "THAM SỐ KHÔNG HỢP LỆ: account_id phải có dạng C-<số> (ví dụ C-1001)."
                 trace_ctx.end_tool_span(span, err, level="WARNING")
                 return err
-            if not isinstance(requested_vnd, int) or requested_vnd <= 0:
-                err = "THAM SỐ KHÔNG HỢP LỆ: requested_vnd phải là số nguyên dương > 0."
+            if not isinstance(requested_vnd, int) or requested_vnd <= 0 or requested_vnd > MAX_REQUESTED_VND:
+                err = f"THAM SỐ KHÔNG HỢP LỆ: requested_vnd phải là số nguyên dương (1..{MAX_REQUESTED_VND:,})."
                 trace_ctx.end_tool_span(span, err, level="WARNING")
                 return err
             if not isinstance(reason, str) or not reason.strip():
@@ -477,7 +483,7 @@ def build_agent_tools(
             _record_call("ask_research_agent")
             span = trace_ctx.start_tool_span("ask_research_agent", {"question": question})
             try:
-                res = await call_research_agent(question)
+                res = await call_research_agent(question, traceparent=trace_ctx.traceparent)
                 out = json.dumps(res, ensure_ascii=False)
                 trace_ctx.end_tool_span(span, out)
                 return out
