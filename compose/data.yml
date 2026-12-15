@@ -1,0 +1,189 @@
+services:
+  connect:
+    image: quay.io/debezium/connect:3.2.0.Final
+    profiles: ["data"]
+    restart: unless-stopped
+    mem_limit: 1300m
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      BOOTSTRAP_SERVERS: "kafka:9092"
+      GROUP_ID: "1"
+      CONFIG_STORAGE_TOPIC: "debezium_configs"
+      OFFSET_STORAGE_TOPIC: "debezium_offsets"
+      STATUS_STORAGE_TOPIC: "debezium_statuses"
+      CONFIG_STORAGE_REPLICATION_FACTOR: "1"
+      OFFSET_STORAGE_REPLICATION_FACTOR: "1"
+      STATUS_STORAGE_REPLICATION_FACTOR: "1"
+      KEY_CONVERTER: "org.apache.kafka.connect.json.JsonConverter"
+      VALUE_CONVERTER: "org.apache.kafka.connect.json.JsonConverter"
+      KEY_CONVERTER_SCHEMAS_ENABLE: "false"
+      VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
+    ports:
+      - "127.0.0.1:28115:8083"
+    networks:
+      - core-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8083/connectors || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 24
+      start_period: 25s
+
+  register-cdc:
+    image: quay.io/debezium/connect:3.2.0.Final
+    profiles: ["data"]
+    restart: "no"
+    mem_limit: 256m
+    depends_on:
+      connect:
+        condition: service_healthy
+    environment:
+      CONNECT_URL: "http://connect:8083"
+      CDC_PASSWORD: ${CDC_PASSWORD}
+    volumes:
+      - ../infra/debezium:/scripts:ro
+    entrypoint: ["/bin/bash", "/scripts/register-cdc.sh"]
+    networks:
+      - core-net
+
+  pipeline:
+    build:
+      context: ../services/pipeline
+      dockerfile: Dockerfile
+    profiles: ["data"]
+    restart: unless-stopped
+    mem_limit: 2g
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    environment:
+      PIPELINE_TOKEN: ${PIPELINE_TOKEN}
+      PG_HOST: postgres
+      PG_PORT: "5432"
+      PG_DB: capstone
+      PG_INGEST_USER: ingest
+      PG_INGEST_PASSWORD: ${INGEST_DB_PASSWORD}
+      KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+      MINIO_ENDPOINT: "http://minio:9000"
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      MINIO_BUCKET: "lake"
+      QDRANT_URL: "http://qdrant:6333"
+      QDRANT_API_KEY: ${QDRANT_API_KEY}
+      EMBED_API_BASE: "http://litellm:4000"
+      EMBED_API_KEY: ${LITELLM_PIPELINE_KEY:-${LITELLM_MASTER_KEY}}
+      DOCS_JSON_PATH: "/data/documents.json"
+    ports:
+      - "127.0.0.1:28116:8000"
+    volumes:
+      - ../data/generated:/data:ro
+    networks:
+      - core-net
+      - obs-net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  airflow-webserver:
+    image: apache/airflow:2.11.1-python3.11
+    profiles: ["data"]
+    restart: unless-stopped
+    mem_limit: 1800m
+    depends_on:
+      postgres:
+        condition: service_healthy
+      pipeline:
+        condition: service_healthy
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD}@postgres:5432/airflow
+      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY}
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
+      AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_FERNET_KEY}
+      AIRFLOW__API__AUTH_BACKENDS: "airflow.api.auth.backend.basic_auth"
+      AIRFLOW_ADMIN_USER: ${AIRFLOW_ADMIN_USER:-admin}
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD}
+      PIPELINE_URL: "http://pipeline:8000"
+      PIPELINE_TOKEN: ${PIPELINE_TOKEN}
+    ports:
+      - "127.0.0.1:28102:8080"
+    volumes:
+      - ../dags:/opt/airflow/dags:ro
+      - airflow_logs:/opt/airflow/logs
+    command:
+      - bash
+      - -c
+      - |
+        airflow db migrate &&
+        airflow users create \
+          --username "$${AIRFLOW_ADMIN_USER:-admin}" \
+          --password "$${AIRFLOW_ADMIN_PASSWORD}" \
+          --firstname Admin \
+          --lastname User \
+          --role Admin \
+          --email admin@vin-day28.local || true
+        exec airflow webserver
+    networks:
+      - core-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 24
+      start_period: 35s
+
+  airflow-scheduler:
+    image: apache/airflow:2.11.1-python3.11
+    profiles: ["data"]
+    restart: unless-stopped
+    mem_limit: 1800m
+    depends_on:
+      airflow-webserver:
+        condition: service_healthy
+      pipeline:
+        condition: service_healthy
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD}@postgres:5432/airflow
+      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY}
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      PIPELINE_URL: "http://pipeline:8000"
+      PIPELINE_TOKEN: ${PIPELINE_TOKEN}
+    volumes:
+      - ../dags:/opt/airflow/dags:ro
+      - airflow_logs:/opt/airflow/logs
+    command: scheduler
+    networks:
+      - core-net
+    healthcheck:
+      test: ["CMD-SHELL", "airflow jobs check --job-type SchedulerJob --hostname \"$$(hostname)\""]
+      interval: 15s
+      timeout: 10s
+      retries: 15
+      start_period: 30s
+
+networks:
+  core-net:
+    name: vin-day28_core-net
+    driver: bridge
+  obs-net:
+    name: vin-day28_obs-net
+    driver: bridge
+
+volumes:
+  airflow_logs:
+    name: vin-day28_airflow_logs

@@ -1,0 +1,52 @@
+model_list:
+  - model_name: llm
+    litellm_params:
+      model: os.environ/LLM_MODEL
+      api_key: os.environ/LLM_API_KEY
+    model_info:
+      mode: chat
+      supports_function_calling: true
+      input_cost_per_token: 0.00000015
+      output_cost_per_token: 0.0000006
+
+  - model_name: embed
+    litellm_params:
+      model: openai/embed
+      api_base: http://vllm-embedding:8000/v1
+      api_key: "local-offline-embed"
+    model_info:
+      mode: embedding
+      input_cost_per_token: 0.0
+      output_cost_per_token: 0.0
+
+litellm_settings:
+  drop_params: true
+  set_verbose: false
+  callbacks:
+    - prometheus
+    - langfuse_otel
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  database_url: os.environ/DATABASE_URL
+  store_model_in_db: false
+
+mcp_servers:
+  mcp_data:
+    url: http://mcp-data:8000/mcp
+    transport: http
+    extra_headers:
+      - Authorization
+      - x-mcp-mcp-data-authorization
+  mcp_knowledge:
+    url: http://mcp-knowledge:8000/mcp
+    transport: http
+    extra_headers:
+      - Authorization
+      - x-mcp-mcp-knowledge-authorization
+  mcp_actions:
+    url: http://mcp-actions:8000/mcp
+    transport: http
+    extra_headers:
+      - Authorization
+      - x-mcp-mcp-actions-authorization

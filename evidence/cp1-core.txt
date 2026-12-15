@@ -1,0 +1,6 @@
+=== CP1 Core Verification (2026-12-15T10:39:58.412876+00:00) ===
+pg_isready: /var/run/postgresql:5432 - accepting connections
+pgvector: vector:1.0.0
+seed_counts (accounts|orders|credit_requests): 220|2200|320
+qdrant_unauth_status: 401
+qdrant_auth_status: 200
