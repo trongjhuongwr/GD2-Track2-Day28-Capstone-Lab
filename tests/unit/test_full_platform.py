@@ -46,8 +46,8 @@ class TestPlatformSpecsAndObservability(unittest.TestCase):
         self.assertIn("metrics_path: /metrics/", prom_yml)
 
         slo_yaml = (ROOT / "observability" / "prometheus" / "slo.yaml").read_text(encoding="utf-8")
-        self.assertIn("day28:availability_1h", slo_yaml)
-        self.assertIn("day28:latency_p95_5m", slo_yaml)
+        self.assertIn("day28:agent_chat_availability:1h", slo_yaml)
+        self.assertIn("day28:agent_chat_latency_p95:5m", slo_yaml)
         self.assertIn("PipelineStalled", slo_yaml)
         self.assertIn('step="bronze",outcome="ok"', slo_yaml)
         self.assertNotIn("day28_pipeline_published_seconds", slo_yaml)

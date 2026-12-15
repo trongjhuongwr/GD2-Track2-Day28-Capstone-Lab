@@ -38,7 +38,7 @@ _(Chạy `docker compose --env-file .env --profile core --profile data --profile
 
 ## 7. Quan sát
 - **Prometheus**: cấu hình 10/10 targets (`litellm` scrape `/metrics/` có dấu `/` cuối tránh HTTP 307; `qdrant` dùng bearer key tạo lúc container khởi động).
-- **SLO (`slo.yaml`)**: `availability_1h`, `latency_p95_5m`, `PipelineStalled` dùng nhịp tim bước `bronze` trong 15 phút (tránh báo giả khi hệ thống nhàn rỗi), `PipelineErrors`, `ScrapeDown`.
+- **SLO (`slo.yaml`)**: `day28:agent_chat_availability:1h`, `day28:agent_chat_latency_p95:5m`, `PipelineStalled` dùng nhịp tim bước `bronze` trong 15 phút (`absent(...) or sum(increase(...)) == 0`, tránh báo giả khi hệ thống nhàn rỗi), `PipelineErrors`, `ScrapeDown`.
 - **Grafana**: dashboard `vin-day28-overview.json` gồm 14 panel provisioned tự động.
 - **Langfuse**: `agent-api` ghi trace `agent-chat` (`sessionId = "<sub>:<thread_id>"`) và nối `traceparent` sang `litellm`.
 
@@ -52,12 +52,13 @@ _(Chạy `docker compose --env-file .env --profile core --profile data --profile
 3. **CRLF trên Windows làm hỏng shell script trong container Linux**: Git mặc định checkout CRLF làm `register-cdc.sh` và `01-init-roles-dbs.sh` lỗi `/usr/bin/env: 'bash\r'`. Sửa bằng `.gitattributes` ép `eol=lf`.
 4. **`LangGraph PostgresSaver.setup()` trong transaction mặc định**: Lỗi DDL nếu không bật `autocommit=True`. Sửa bằng `kwargs={"autocommit": True, "prepare_threshold": 0}` trong `ConnectionPool`.
 5. **Prometheus scrape LiteLLM `/metrics` bị HTTP 307 và Qdrant không có `curl`**: Sửa `metrics_path: /metrics/` trong `prometheus.yml` và dùng `entrypoint.sh` ghi token từ env khi khởi động, tránh lưu khóa vào file cấu hình git.
+6. **`LangGraph` `create_react_agent(..., prompt=...)` & `langgraph==0.2.62` ở PR #1**: Bản `0.2.62` chưa hỗ trợ tham số `prompt=` và thiếu `x-mcp-<server>-authorization` + check `alg == HS256` tường minh. Đã nâng lên `langgraph>=0.3.0,<1.0` trong `requirements.txt`, bổ sung check header `HS256`, giới hạn trần `5 tỷ VND` trước `interrupt` và chuyển tiếp `traceparent` sang `research-agent`.
 
 ## 10. Hạn chế chưa làm / chưa kiểm chứng
 - Chưa có gVisor `runsc` do môi trường chạy trên Windows Docker Desktop (`runc` cứng hóa được sử dụng thay thế).
 - Profile `agents` + `observability` (cùng `vllm-embedding` ~3.5 GiB và ClickHouse/Langfuse) chưa chạy đồng thời full 22 container trên máy 7.75 GiB Docker RAM; cần hoàn tất 3 lần chạy `make test` và chụp ảnh Grafana/Langfuse trên máy có >= 12 GiB Docker RAM kèm `.llm.env`.
 
 ## 11. Đóng góp từng thành viên
-- **Nguyễn Trọng Hưởng (`trongjhuongwr`, 2A202603607)**: Thiết kế kiến trúc & hợp đồng nội bộ, dựng toàn bộ Compose 22+1 services, Postgres roles/schemas/publication, Debezium CDC, bộ sinh dữ liệu xác định, Lakehouse pipeline (Bronze/Silver/22+6 ODCS checks/Gold/Publish/Lineage), 2 Airflow DAGs, triển khai bổ sung Gateway/MCP/A2A/Agent/Sandbox/Observability/Tests và kiểm chứng live CP1–CP3.
+- **Nguyễn Trọng Hưởng (`trongjhuongwr`, 2A202603607)**: Thiết kế kiến trúc & hợp đồng nội bộ, dựng toàn bộ hạ tầng Compose (`core`, `data`, `agents`, `observability`), Postgres roles/schemas/publication, Debezium CDC, bộ sinh dữ liệu xác định, Lakehouse pipeline (Bronze/Silver/22+6 ODCS checks/Gold/Publish/Lineage), 2 Airflow DAGs, Gateway/MCP/A2A (Vai 2), kiểm chứng live CP1–CP3, review & tích hợp PR #1.
+- **Phạm Ngọc Trung Quân (`jadenphm29`, 2A202603626)**: Xây dựng `agent-api` (`AsyncPostgresSaver`, RBAC, HITL, Langfuse + `traceparent`), `sandbox-runner`, `compose/observability.yml`, `slo.yaml` và chuẩn bị tích hợp full 22 container / chạy 3 lần `make test` + chụp ảnh Grafana/Langfuse cho demo.
 - **Ngô Hồng Hoàng (`HongHoangNgo`, 2A202604093)**: Kiểm thử/review mảng Gateway, JWT/RBAC, 3 MCP servers, A2A và chính sách tài liệu.
-- **Phạm Ngọc Trung Quân (`jadenphm29`, 2A202603626)**: Kiểm thử/review tích hợp full 22 container trên máy cấu hình cao, chạy 3 lần `make test`, đo tải/chaos và hoàn thiện ảnh minh chứng Grafana/Langfuse cho demo.

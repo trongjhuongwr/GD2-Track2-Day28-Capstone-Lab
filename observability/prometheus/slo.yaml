@@ -1,60 +1,61 @@
 groups:
-  - name: vin-day28-slo-recording
+  - name: day28_slo_recording
     rules:
-      - record: day28:availability_1h
-        expr: |
-          sum(rate(day28_agent_chats_total{outcome!="error"}[1h]))
-          /
-          clamp_min(sum(rate(day28_agent_chats_total[1h])), 1e-9)
+      - record: day28:agent_chat_availability:1h
+        expr: >
+          sum(increase(day28_agent_chats_total{outcome!="error"}[1h]))
+          / clamp_min(sum(increase(day28_agent_chats_total[1h])), 1)
 
-      - record: day28:latency_p95_5m
-        expr: |
+      - record: day28:agent_chat_latency_p95:5m
+        expr: >
           histogram_quantile(
             0.95,
-            sum(rate(day28_agent_chat_seconds_bucket[5m])) by (le)
+            sum by (le) (rate(day28_agent_chat_seconds_bucket[5m]))
           )
 
-  - name: vin-day28-slo-alerts
+  - name: day28_slo_alerts
     rules:
-      - alert: LowChatAvailability
-        expr: |
-          day28:availability_1h < 0.99
-          and
-          sum(increase(day28_agent_chats_total[1h])) >= 10
+      - alert: AgentAvailabilityLow
+        expr: >
+          day28:agent_chat_availability:1h < 0.99
+          and sum(increase(day28_agent_chats_total[1h])) >= 10
         for: 1m
         labels:
           severity: critical
         annotations:
-          summary: "Agent chat availability below 99% over 1h"
+          summary: "Agent API availability below 99% over 1h"
+          description: "Availability dropped below 99% with >= 10 chats in the last hour."
 
-      - alert: HighChatLatencyP95
-        expr: |
-          day28:latency_p95_5m > 20
-          and
-          sum(increase(day28_agent_chat_seconds_count[5m])) >= 5
+      - alert: AgentLatencyHigh
+        expr: >
+          day28:agent_chat_latency_p95:5m > 20
+          and sum(increase(day28_agent_chats_total[5m])) >= 5
         for: 1m
         labels:
           severity: warning
         annotations:
-          summary: "Agent chat p95 latency exceeded 20s over 5m"
+          summary: "Agent API p95 latency above 20s"
+          description: "5m p95 chat latency exceeded 20 seconds with >= 5 chats."
 
       - alert: PipelineStalled
-        expr: |
-          sum(increase(day28_pipeline_steps_total{step="bronze",outcome="ok"}[15m])) == 0
-        for: 1m
+        expr: >
+          absent(day28_pipeline_steps_total{step="bronze",outcome="ok"})
+          or sum(increase(day28_pipeline_steps_total{step="bronze",outcome="ok"}[15m])) == 0
+        for: 2m
         labels:
           severity: critical
         annotations:
-          summary: "Airflow bronze heartbeat missing for 15 minutes"
+          summary: "Airflow/pipeline bronze heartbeat stalled"
+          description: "No successful bronze step recorded in the last 15 minutes."
 
       - alert: PipelineErrors
-        expr: |
-          sum(increase(day28_pipeline_steps_total{outcome=~"failed|error"}[10m])) > 0
-        for: 0m
+        expr: sum(increase(day28_pipeline_steps_total{outcome=~"error|failed"}[10m])) > 0
+        for: 1m
         labels:
           severity: warning
         annotations:
-          summary: "Pipeline step failures detected in the last 10 minutes"
+          summary: "Pipeline step errors detected"
+          description: "One or more pipeline steps failed/errored in the last 10 minutes."
 
       - alert: ScrapeDown
         expr: up == 0
@@ -63,3 +64,4 @@ groups:
           severity: critical
         annotations:
           summary: "Prometheus target {{ $labels.job }} is down"
+          description: "Target {{ $labels.instance }} (job {{ $labels.job }}) has been down for 1 minute."

@@ -24,7 +24,7 @@
       "type": "stat",
       "title": "Chat Availability (1h)",
       "gridPos": {"x": 8, "y": 0, "w": 4, "h": 4},
-      "targets": [{"expr": "day28:availability_1h", "refId": "A"}]
+      "targets": [{"expr": "day28:agent_chat_availability:1h", "refId": "A"}]
     },
     {
       "id": 4,
@@ -60,7 +60,7 @@
       "title": "Latency p95: Agent API vs LiteLLM",
       "gridPos": {"x": 12, "y": 4, "w": 12, "h": 6},
       "targets": [
-        {"expr": "day28:latency_p95_5m", "legendFormat": "agent-api p95", "refId": "A"},
+        {"expr": "day28:agent_chat_latency_p95:5m", "legendFormat": "agent-api p95", "refId": "A"},
         {"expr": "histogram_quantile(0.95, sum(rate(litellm_llm_api_latency_metric_bucket[5m])) by (le))", "legendFormat": "litellm p95", "refId": "B"}
       ]
     },
