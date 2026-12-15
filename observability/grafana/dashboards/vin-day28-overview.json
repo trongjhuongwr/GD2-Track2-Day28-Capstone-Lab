@@ -1,0 +1,119 @@
+{
+  "uid": "vin-day28-overview",
+  "title": "Vin Day-28 Capstone Overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Targets Up (10/10)",
+      "gridPos": {"x": 0, "y": 0, "w": 4, "h": 4},
+      "targets": [{"expr": "sum(up)", "refId": "A"}]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Published Gold Version",
+      "gridPos": {"x": 4, "y": 0, "w": 4, "h": 4},
+      "targets": [{"expr": "day28_pipeline_gold_version", "refId": "A"}]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Chat Availability (1h)",
+      "gridPos": {"x": 8, "y": 0, "w": 4, "h": 4},
+      "targets": [{"expr": "day28:availability_1h", "refId": "A"}]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "LLM Spend (USD)",
+      "gridPos": {"x": 12, "y": 0, "w": 4, "h": 4},
+      "targets": [{"expr": "sum(litellm_spend_metric)", "refId": "A"}]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "CDC Delay (seconds)",
+      "gridPos": {"x": 16, "y": 0, "w": 4, "h": 4},
+      "targets": [{"expr": "day28_pipeline_cdc_delay_seconds", "refId": "A"}]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Bronze Heartbeat (15m ok)",
+      "gridPos": {"x": 20, "y": 0, "w": 4, "h": 4},
+      "targets": [{"expr": "sum(increase(day28_pipeline_steps_total{step=\"bronze\",outcome=\"ok\"}[15m]))", "refId": "A"}]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Target Health by Job",
+      "gridPos": {"x": 0, "y": 4, "w": 12, "h": 6},
+      "targets": [{"expr": "up", "legendFormat": "{{job}}", "refId": "A"}]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Latency p95: Agent API vs LiteLLM",
+      "gridPos": {"x": 12, "y": 4, "w": 12, "h": 6},
+      "targets": [
+        {"expr": "day28:latency_p95_5m", "legendFormat": "agent-api p95", "refId": "A"},
+        {"expr": "histogram_quantile(0.95, sum(rate(litellm_llm_api_latency_metric_bucket[5m])) by (le))", "legendFormat": "litellm p95", "refId": "B"}
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "LLM Input & Output Tokens",
+      "gridPos": {"x": 0, "y": 10, "w": 12, "h": 6},
+      "targets": [
+        {"expr": "sum(rate(litellm_input_tokens_metric[5m]))", "legendFormat": "input tokens/s", "refId": "A"},
+        {"expr": "sum(rate(litellm_output_tokens_metric[5m]))", "legendFormat": "output tokens/s", "refId": "B"}
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "MCP Tool Calls by Tool",
+      "gridPos": {"x": 12, "y": 10, "w": 12, "h": 6},
+      "targets": [{"expr": "sum by (tool) (day28_mcp_calls_total)", "legendFormat": "{{tool}}", "refId": "A"}]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Denied Tools by Role",
+      "gridPos": {"x": 0, "y": 16, "w": 8, "h": 6},
+      "targets": [
+        {"expr": "day28_agent_tool_denied_total", "legendFormat": "agent {{tool}}/{{role}}", "refId": "A"},
+        {"expr": "day28_mcp_denied_total", "legendFormat": "mcp {{tool}}/{{role}}", "refId": "B"}
+      ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Pipeline Steps by Step & Outcome",
+      "gridPos": {"x": 8, "y": 16, "w": 8, "h": 6},
+      "targets": [{"expr": "day28_pipeline_steps_total", "legendFormat": "{{step}}:{{outcome}}", "refId": "A"}]
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Sandbox & A2A Runs by Outcome",
+      "gridPos": {"x": 16, "y": 16, "w": 8, "h": 6},
+      "targets": [
+        {"expr": "day28_sandbox_runs_total", "legendFormat": "sandbox:{{outcome}}", "refId": "A"},
+        {"expr": "day28_a2a_tasks_total", "legendFormat": "a2a:{{outcome}}", "refId": "B"}
+      ]
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Agent Chat Outcomes",
+      "gridPos": {"x": 0, "y": 22, "w": 24, "h": 6},
+      "targets": [{"expr": "day28_agent_chats_total", "legendFormat": "{{outcome}}", "refId": "A"}]
+    }
+  ]
+}
