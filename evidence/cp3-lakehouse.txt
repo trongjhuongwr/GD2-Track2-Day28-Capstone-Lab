@@ -1,0 +1,8 @@
+=== CP3 Lakehouse & Contract Verification (2026-12-15T10:40:04.185318+00:00) ===
+1_initial_publish: bronze_rows=0, gold_version=1
+2_replay_idempotent: changed=False, rows=0
+3_cdc_update: old_v=1 -> new_v=3, C-1001 credit_vnd=198000000
+4_contract_blocked: http=422, failed=['accounts_credit_segment_cap'], gold_version_held=3
+5_contract_recovered: gold_version=4
+6_delete_propagation: C-9999 added (200) -> deleted -> Gold/facts (404)
+7_tables_count: 8, recent_lineage_events: 5
