@@ -1,0 +1,159 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
+      "id": 1,
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "sum(up)", "refId": "A" }],
+      "title": "Targets UP (of 10)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 5, "x": 4, "y": 0 },
+      "id": 2,
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 } },
+      "targets": [{ "expr": "day28:agent_chat_availability:1h", "refId": "A" }],
+      "title": "Chat Availability (1h)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 5, "x": 9, "y": 0 },
+      "id": 3,
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "day28_pipeline_gold_version", "refId": "A" }],
+      "title": "Gold Version",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 5, "x": 14, "y": 0 },
+      "id": 4,
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [{ "expr": "day28_pipeline_cdc_delay_seconds", "refId": "A" }],
+      "title": "CDC Delay (s)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 5, "x": 19, "y": 0 },
+      "id": 5,
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "fieldConfig": { "defaults": { "unit": "currencyUSD" } },
+      "targets": [{ "expr": "sum(litellm_spend_metric)", "refId": "A" }],
+      "title": "LLM Total Spend (USD)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 4 },
+      "id": 6,
+      "targets": [{ "expr": "up", "legendFormat": "{{job}}", "refId": "A" }],
+      "title": "Scrape Targets Up / Down",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 4 },
+      "id": 7,
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [
+        { "expr": "day28:agent_chat_latency_p95:5m", "legendFormat": "agent-api p95", "refId": "A" },
+        { "expr": "histogram_quantile(0.95, sum by (le)(rate(litellm_request_total_latency_metric_bucket[5m])))", "legendFormat": "litellm p95", "refId": "B" }
+      ],
+      "title": "p95 Latency: Agent API vs LiteLLM",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 11 },
+      "id": 8,
+      "targets": [
+        { "expr": "sum by (model)(increase(litellm_input_tokens_metric[15m]))", "legendFormat": "input {{model}}", "refId": "A" },
+        { "expr": "sum by (model)(increase(litellm_output_tokens_metric[15m]))", "legendFormat": "output {{model}}", "refId": "B" }
+      ],
+      "title": "LLM Tokens In / Out (15m)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 11 },
+      "id": 9,
+      "targets": [
+        { "expr": "sum by (outcome)(increase(day28_agent_chats_total[1h]))", "legendFormat": "chat {{outcome}}", "refId": "A" }
+      ],
+      "title": "Agent Chats by Outcome (1h)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 18 },
+      "id": 10,
+      "targets": [
+        { "expr": "sum by (tool, role)(increase(day28_agent_tool_denied_total[1h]))", "legendFormat": "{{role}}:{{tool}}", "refId": "A" }
+      ],
+      "title": "Tool Denied by Role (1h)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 18 },
+      "id": 11,
+      "targets": [
+        { "expr": "sum by (outcome)(increase(day28_sandbox_runs_total[1h]))", "legendFormat": "sandbox {{outcome}}", "refId": "A" }
+      ],
+      "title": "Sandbox Runs by Outcome (1h)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 18 },
+      "id": 12,
+      "targets": [
+        { "expr": "sum by (outcome)(increase(day28_a2a_tasks_total[1h]))", "legendFormat": "a2a {{outcome}}", "refId": "A" }
+      ],
+      "title": "A2A Research Tasks (1h)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 25 },
+      "id": 13,
+      "targets": [
+        { "expr": "sum(increase(day28_pipeline_steps_total{step=\"bronze\",outcome=\"ok\"}[15m]))", "legendFormat": "bronze ok (15m)", "refId": "A" }
+      ],
+      "title": "Pipeline Bronze Heartbeat (15m)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 25 },
+      "id": 14,
+      "targets": [
+        { "expr": "sum by (step, outcome)(increase(day28_pipeline_steps_total[1h]))", "legendFormat": "{{step}}:{{outcome}}", "refId": "A" }
+      ],
+      "title": "Pipeline Steps by Outcome (1h)",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "tags": ["day28", "capstone", "observability"],
+  "templating": { "list": [] },
+  "time": { "from": "now-1h", "to": "now" },
+  "title": "Day28 Capstone Overview",
+  "uid": "day28-overview",
+  "version": 1
+}
