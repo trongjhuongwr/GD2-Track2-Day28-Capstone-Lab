@@ -219,11 +219,18 @@ def main() -> None:
         c1, r1 = http_json("POST", f"{AGENT_URL}/chat", analyst_tok, {"message": f"Hãy tra cứu thông tin CRM của khách hàng {acc2_id}.", "thread_id": t6})
         assert c1 == 200 and r1["status"] == "done"
 
-        subprocess.run(["docker", "compose", "--env-file", ".env", "restart", "agent-api"], check=True)
+        compose_cmd = ["docker", "compose", "--env-file", ".env"]
+        if Path(".llm.env").exists():
+            compose_cmd.extend(["--env-file", ".llm.env"])
+        subprocess.run([*compose_cmd, "restart", "agent-api"], check=True)
+        time.sleep(2)
         for _ in range(30):
-            hc, _ = http_json("GET", f"{AGENT_URL}/health", timeout=3.0)
-            if hc == 200:
-                break
+            try:
+                hc, _ = http_json("GET", f"{AGENT_URL}/health", timeout=3.0)
+                if hc == 200:
+                    break
+            except Exception:
+                pass
             time.sleep(2)
         else:
             raise TimeoutError("agent-api did not recover after restart")
@@ -344,8 +351,11 @@ def main() -> None:
         assert lf_code == 200 and len(lf_body.get("data", [])) >= 1, f"Langfuse trace missing: {lf_code} {lf_body}"
         print(f"[OK] Langfuse trace verified for sessionId=analyst:acc-1-{run_id}")
 
+    logs_cmd = ["docker", "compose", "--env-file", ".env"]
+    if Path(".llm.env").exists():
+        logs_cmd.extend(["--env-file", ".llm.env"])
     logs_proc = subprocess.run(
-        ["docker", "compose", "--env-file", ".env", "logs", "--tail=300", "agent-api"],
+        [*logs_cmd, "logs", "--tail=300", "agent-api"],
         capture_output=True,
         text=True,
         encoding="utf-8",
