@@ -1,6 +1,6 @@
 # Hợp đồng nội bộ giữa 3 thành viên (Team Contracts)
 
-Tài liệu này chốt các quy ước kỹ thuật dùng chung giữa **Vai 1 (`trongjhuongwr`)**, **Vai 2 (`HongHoangNgo`)** và **Vai 3 (`jadenphm29`)** để ghép nối các PR trơn tru, đúng 100% đặc tả repo.
+Tài liệu này chốt các quy ước kỹ thuật dùng chung giữa **Vai 1 (`trongjhuongwr`)**, **Vai 2 (`HoangHongNgo`)** và **Vai 3 (`jadenphm29`)** để ghép nối các PR trơn tru, đúng 100% đặc tả repo.
 
 ---
 

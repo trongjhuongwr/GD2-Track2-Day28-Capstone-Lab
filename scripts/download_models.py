@@ -29,7 +29,6 @@ def download_via_local_hf(target_dir: Path) -> bool:
     snapshot_download(
         repo_id=MODEL_ID,
         local_dir=str(target_dir),
-        local_dir_use_symlinks=False,
     )
     return True
 
@@ -38,8 +37,7 @@ def download_via_docker(models_root: Path) -> None:
     abs_root = str(models_root.resolve())
     py_snippet = (
         "from huggingface_hub import snapshot_download; "
-        f"snapshot_download(repo_id='{MODEL_ID}', local_dir='/models/{LOCAL_SUBDIR}', "
-        "local_dir_use_symlinks=False)"
+        f"snapshot_download(repo_id='{MODEL_ID}', local_dir='/models/{LOCAL_SUBDIR}')"
     )
     cmd = [
         "docker",

@@ -21,6 +21,12 @@ for i in $(seq 1 60); do
   sleep 2
 done
 
+EXISTING_STATUS=$(curl -sf "${CONNECT_URL}/connectors/${CONNECTOR_NAME}/status" || true)
+if echo "${EXISTING_STATUS}" | grep -q '"state":"RUNNING"' && echo "${EXISTING_STATUS}" | grep -q '"tasks":\[{.*"state":"RUNNING"'; then
+  echo "Connector ${CONNECTOR_NAME} and task are already RUNNING; skipping PUT."
+  exit 0
+fi
+
 PAYLOAD=$(cat <<EOF
 {
   "connector.class": "io.debezium.connector.postgresql.PostgresConnector",

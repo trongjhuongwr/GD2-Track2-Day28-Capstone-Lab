@@ -252,6 +252,20 @@ def main() -> None:
             timeout_s=args.timeout,
         )
 
+    if "vllm-embedding" in svcs:
+        def _check_vllm() -> tuple[bool, str]:
+            proc = subprocess.run(
+                [*compose_base, "ps", "--format", "json", "vllm-embedding"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            status = proc.stdout.strip()
+            ok = '"Health":"healthy"' in status or '"healthy"' in status.lower()
+            return ok, status[:120] if status else "starting"
+
+        wait_until("vllm-embedding", _check_vllm, timeout_s=max(args.timeout, 300), interval_s=5.0)
+
     # Optional checks for Role 2 & Role 3 services when enabled
     optional_http = [
         ("litellm", "http://127.0.0.1:28108/health/liveliness"),

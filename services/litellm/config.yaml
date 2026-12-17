@@ -22,6 +22,8 @@ model_list:
 litellm_settings:
   drop_params: true
   set_verbose: false
+  num_retries: 3
+  request_timeout: 60
   callbacks:
     - prometheus
     - langfuse_otel
@@ -35,18 +37,21 @@ mcp_servers:
   mcp_data:
     url: http://mcp-data:8000/mcp
     transport: http
+    allow_all_keys: true
     extra_headers:
       - Authorization
       - x-mcp-mcp-data-authorization
   mcp_knowledge:
     url: http://mcp-knowledge:8000/mcp
     transport: http
+    allow_all_keys: true
     extra_headers:
       - Authorization
       - x-mcp-mcp-knowledge-authorization
   mcp_actions:
     url: http://mcp-actions:8000/mcp
     transport: http
+    allow_all_keys: true
     extra_headers:
       - Authorization
       - x-mcp-mcp-actions-authorization

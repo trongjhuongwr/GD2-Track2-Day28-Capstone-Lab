@@ -1,0 +1,15 @@
+Timestamp: 2026-12-17T17:20:21.696730+00:00
+ExitCode: 0
+
+[LOAD] 20 calls (4 workers): ok=20/20 p50=612.7ms p95=757.5ms
+[CHAOS] Stopping pipeline container...
+[CHAOS] ScrapeDown(job=pipeline) observed=True
+[CHAOS] pipeline alert recovered=True
+ Container vin-day28-pipeline-1 Stopping 
+ Container vin-day28-pipeline-1 Stopped 
+ Container vin-day28-kafka-1 Waiting 
+ Container vin-day28-postgres-1 Waiting 
+ Container vin-day28-kafka-1 Healthy 
+ Container vin-day28-postgres-1 Healthy 
+ Container vin-day28-pipeline-1 Starting 
+ Container vin-day28-pipeline-1 Started 

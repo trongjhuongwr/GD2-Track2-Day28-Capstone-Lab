@@ -6,7 +6,7 @@ Nền tảng trợ lý dữ liệu nội bộ gồm **22 container chạy thư�
 
 ## Chạy nhanh từ máy trống (<= 10 lệnh)
 
-Yêu cầu: Docker Desktop / Docker Engine (>= 12 GiB RAM, 6 CPU để chạy đủ 22 container), Python 3.11+, `make` (hoặc chạy trực tiếp `python3 scripts/...`).
+Yêu cầu: Docker Desktop / Docker Engine (>= 8 GiB RAM, 6 CPU để chạy đủ 22 container), Python 3.11+, `make` (hoặc chạy trực tiếp `python3 scripts/...`). Hỗ trợ mọi nhà cung cấp LiteLLM (`openrouter/...`, `openai/...`, `gemini/...`) qua `LLM_MODEL` trong `.llm.env`.
 
 ```bash
 # 1. Tạo file khóa LLM (chỉ chứa 3 dòng bên dưới, KHÔNG commit lên git)
@@ -51,5 +51,5 @@ Các lệnh phụ trợ:
 
 Xem chi tiết phân vai tại [TEAM.md](TEAM.md) và hợp đồng nội bộ tại [docs/TEAM-CONTRACTS.md](docs/TEAM-CONTRACTS.md):
 - **Nguyễn Trọng Hưởng** (`2A202603607`, `trongjhuongwr`)
-- **Ngô Hồng Hoàng** (`2A202604093`, `HongHoangNgo`)
+- **Ngô Hồng Hoàng** (`2A202604093`, `HoangHongNgo`)
 - **Phạm Ngọc Trung Quân** (`2A202603626`, `jadenphm29`)

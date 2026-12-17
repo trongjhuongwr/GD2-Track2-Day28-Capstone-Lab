@@ -1,0 +1,6 @@
+fastapi==0.115.12
+uvicorn[standard]==0.34.0
+onnxruntime==1.21.1
+tokenizers==0.21.1
+numpy==2.2.4
+pydantic==2.11.3

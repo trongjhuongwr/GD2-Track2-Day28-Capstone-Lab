@@ -72,9 +72,26 @@ def main() -> None:
     p95 = latencies[min(len(latencies) - 1, int(0.95 * len(latencies)))]
     print(f"[LOAD] 20 calls (4 workers): ok={ok_count}/20 p50={p50:.1f}ms p95={p95:.1f}ms")
 
+    compose_base = [
+        "docker",
+        "compose",
+        "--env-file",
+        ".env",
+        "--profile",
+        "core",
+        "--profile",
+        "data",
+        "--profile",
+        "agents",
+        "--profile",
+        "observability",
+    ]
+    if Path(".llm.env").exists():
+        compose_base.extend(["--env-file", ".llm.env"])
+
     # 2. Chaos test: stop pipeline -> observe ScrapeDown alert -> restart pipeline -> recover
     print("[CHAOS] Stopping pipeline container...")
-    subprocess.run(["docker", "compose", "--env-file", ".env", "stop", "pipeline"], check=True)
+    subprocess.run([*compose_base, "stop", "pipeline"], check=True)
     fired = False
     for _ in range(18):
         alerts = prom_alerts()
@@ -84,7 +101,7 @@ def main() -> None:
         time.sleep(5)
     print(f"[CHAOS] ScrapeDown(job=pipeline) observed={fired}")
 
-    subprocess.run(["docker", "compose", "--env-file", ".env", "start", "pipeline"], check=True)
+    subprocess.run([*compose_base, "start", "pipeline"], check=True)
     recovered = False
     for _ in range(18):
         alerts = prom_alerts()
