@@ -1,0 +1,7 @@
+=== CP1-AI & CP4 Verification (2026-12-17T17:06:11.976056+00:00) ===
+litellm: health=200, bad_key=401, llm_chat=200, embed_dim=384, metrics=litellm_*
+mcp_tools (8): ['describe_dataset', 'read_crm', 'read_erp', 'query_gold', 'get_lineage', 'search_documents', 'get_document', 'create_credit_request']
+mcp_direct_rbac_viewer_read_erp: HTTP 403
+mcp_knowledge_search: top_doc=DOC-CREDIT-02 (min_role_filtered=viewer_only)
+mcp_actions_idempotency: request_id=R-49931752, first_created=True, replay=True
+a2a_research: card=200(public), unauth=401, task_state=completed

@@ -1,0 +1,5 @@
+=== CP6 Observability Verification (2026-12-17T17:19:49.287573+00:00) ===
+prometheus_targets: 10/10 UP -> ['agent-api', 'litellm', 'mcp-actions', 'mcp-data', 'mcp-knowledge', 'pipeline', 'prometheus', 'qdrant', 'research-agent', 'sandbox-runner']
+slo_rules_loaded (7): ['AgentAvailabilityLow', 'AgentLatencyHigh', 'PipelineStalled', 'PipelineErrors', 'ScrapeDown', 'day28:agent_chat_availability:1h', 'day28:agent_chat_latency_p95:5m']
+grafana: database=ok, dashboard=vin-day28-overview, panels=14
+langfuse: traces_sampled=10, names=['agent-chat', 'litellm-aembedding']
