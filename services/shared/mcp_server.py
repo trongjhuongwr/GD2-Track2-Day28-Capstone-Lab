@@ -165,6 +165,7 @@ def create_mcp_app(server_name: str, tools: list[ToolDef]) -> FastAPI:
                 output = tool.handler(args, claims)
                 MCP_CALLS_TOTAL.labels(server=server_name, tool=tool_name, outcome="ok").inc()
                 text_payload = json.dumps(output, ensure_ascii=False, default=str)
+                safe_output = json.loads(text_payload)
                 return JSONResponse(
                     status_code=200,
                     content={
@@ -172,7 +173,7 @@ def create_mcp_app(server_name: str, tools: list[ToolDef]) -> FastAPI:
                         "id": req_id,
                         "result": {
                             "content": [{"type": "text", "text": text_payload}],
-                            "structuredContent": output,
+                            "structuredContent": safe_output,
                             "isError": False,
                         },
                     },

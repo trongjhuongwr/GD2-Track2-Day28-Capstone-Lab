@@ -95,7 +95,7 @@ _SECRET_VALUES = [
     if v and len(v) >= 6
 ]
 
-_KEY_PATTERN = re.compile(r"(sk-[A-Za-z0-9_-]{12,}|Bearer\s+[A-Za-z0-9._-]{16,})")
+_KEY_PATTERN = re.compile(r"(sk-[A-Za-z0-9_-]{12,}|AIza[0-9A-Za-z_-]{20,}|Bearer\s+[A-Za-z0-9._-]{16,})")
 
 
 def redact_secrets(text: str) -> str:

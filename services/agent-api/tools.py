@@ -41,8 +41,17 @@ MAX_REQUESTED_VND = 5_000_000_000
 
 # Cache of MCP tool definitions per role: role -> (expires_at, list[dict])
 _MCP_TOOLS_CACHE: dict[str, tuple[float, list[dict[str, Any]]]] = {}
-# Map short_name -> raw_name returned by LiteLLM /mcp
-_RAW_NAME_MAP: dict[str, str] = {}
+# Map short_name -> raw_name returned by LiteLLM /mcp (pre-seeded so /tools/call works cold)
+_RAW_NAME_MAP: dict[str, str] = {
+    "describe_dataset": "mcp_data-describe_dataset",
+    "read_crm": "mcp_data-read_crm",
+    "read_erp": "mcp_data-read_erp",
+    "query_gold": "mcp_data-query_gold",
+    "get_lineage": "mcp_data-get_lineage",
+    "search_documents": "mcp_knowledge-search_documents",
+    "get_document": "mcp_knowledge-get_document",
+    "create_credit_request": "mcp_actions-create_credit_request",
+}
 
 _DIRECT_MCP_MAP: dict[str, str] = {
     "describe_dataset": MCP_DATA_URL,
